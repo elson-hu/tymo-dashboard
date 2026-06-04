@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TYMO 官網營收 × Shopline</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+:root{
+  --bg:#f5f4f0;--surf:#fff;--surf2:#f0efe9;--bdr:#e2e0d8;
+  --ink:#1a1a1a;--g:#1a7a4a;--gbg:#e8f5ee;--r:#c0392b;--rbg:#fdecea;
+  --a:#b45309;--abg:#fef3cd;--b:#1d4ed8;--bbg:#eff6ff;
+  --t2:#666655;--t3:#999988;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);color:var(--ink);font-size:14px;}
+
+/* ── Topbar ── */
+.top{background:var(--ink);color:#fff;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;position:sticky;top:0;z-index:100;}
+.brand{font-size:16px;font-weight:700;letter-spacing:2px;display:flex;align-items:center;gap:10px;}
+.dot{width:8px;height:8px;border-radius:50%;background:#4fc3a1;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.status-pill{display:flex;align-items:center;gap:6px;font-size:12px;font-family:'DM Mono',monospace;padding:5px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.2);}
+.sdot{width:6px;height:6px;border-radius:50%;}
+.s-ok .sdot{background:#4fc3a1;}
+.s-load .sdot{background:#fbbf24;animation:pulse 1s infinite;}
+.s-err .sdot{background:#f87171;}
+.s-idle .sdot{background:rgba(255,255,255,.3);}
+
+/* ── Config ── */
+.cfg-bar{background:var(--surf);border-bottom:1px solid var(--bdr);padding:16px 28px;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;}
+.cg{display:flex;flex-direction:column;gap:5px;}
+.cg label{font-size:10px;font-family:'DM Mono',monospace;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;}
+.cg input,.cg select{background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:8px 12px;color:var(--ink);font-size:12px;font-family:'DM Mono',monospace;outline:none;}
+.cg input:focus,.cg select:focus{border-color:var(--ink);}
+.cg input[type=text]{width:320px;}
+.cg input[type=date]{width:150px;}
+.btn{padding:8px 18px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:500;font-family:'Noto Sans TC',sans-serif;transition:all .15s;}
+.btn-dark{background:var(--ink);color:#fff;} .btn-dark:hover{background:#333;}
+.btn-dark:disabled{background:#aaa;cursor:not-allowed;}
+.btn-ghost{background:var(--surf2);border:1px solid var(--bdr);color:var(--t2);}
+.btn-ghost:hover{background:var(--bdr);}
+.hint{font-size:11px;color:var(--t3);line-height:1.6;max-width:300px;}
+.hint b{color:var(--ink);}
+
+/* ── Tab nav ── */
+.tabs{background:var(--surf);border-bottom:1px solid var(--bdr);padding:0 28px;display:flex;}
+.tab{padding:13px 16px;font-size:13px;font-weight:500;color:var(--t2);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;}
+.tab:hover{color:var(--ink);}
+.tab.on{color:var(--ink);border-bottom-color:var(--ink);}
+
+/* ── Layout ── */
+.page{max-width:1440px;margin:0 auto;padding:24px 28px;}
+.pane{display:none;} .pane.on{display:block;}
+.err{background:var(--rbg);border:1px solid #fca5a5;border-radius:10px;padding:12px 16px;color:var(--r);font-size:13px;margin-bottom:16px;display:none;}
+.progress-bar{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:none;}
+.pb-label{font-size:12px;color:var(--t2);font-family:'DM Mono',monospace;margin-bottom:8px;}
+.pb-track{height:6px;background:var(--bdr);border-radius:3px;overflow:hidden;}
+.pb-fill{height:100%;background:var(--ink);border-radius:3px;transition:width .3s;}
+
+/* ── KPI row ── */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px;}
+.kpi{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;padding:18px 20px;border-top:3px solid var(--kc,#2a2a2a);}
+.kpi-lbl{font-size:10px;color:var(--t2);font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.kpi-val{font-size:22px;font-weight:700;letter-spacing:-.5px;}
+.kpi-sub{font-size:11px;color:var(--t2);margin-top:4px;}
+.badge{display:inline-flex;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:500;}
+.up{background:var(--gbg);color:var(--g);}
+.dn{background:var(--rbg);color:var(--r);}
+.nu{background:var(--surf2);color:var(--t2);}
+
+/* ── Cards ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.g21{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px;}
+.card{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;overflow:hidden;margin-bottom:16px;}
+.ch{padding:14px 18px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;}
+.ct{font-size:13px;font-weight:600;}
+.cs{font-size:11px;color:var(--t3);font-family:'DM Mono',monospace;}
+.cb{padding:18px;}
+.cw{position:relative;height:240px;}
+.cw-lg{position:relative;height:300px;}
+
+/* ── Filters ── */
+.filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center;}
+.pill{padding:5px 12px;border-radius:20px;border:1px solid var(--bdr);background:transparent;color:var(--t2);cursor:pointer;font-size:12px;font-family:'DM Mono',monospace;transition:all .15s;}
+.pill:hover{background:var(--surf2);}
+.pill.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+.filter-sep{width:1px;height:20px;background:var(--bdr);}
+
+/* ── Tables ── */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;}
+.tbl th{text-align:left;padding:9px 14px;font-size:10px;font-family:'DM Mono',monospace;text-transform:uppercase;letter-spacing:.4px;color:var(--t2);background:var(--surf2);border-bottom:1px solid var(--bdr);cursor:pointer;white-space:nowrap;user-select:none;}
+.tbl th:hover{color:var(--ink);}
+.tbl td{padding:9px 14px;border-bottom:1px solid var(--bdr);}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tr:hover td{background:var(--surf2);}
+.num{text-align:right!important;font-family:'DM Mono',monospace;font-size:12px;}
+.sd::after{content:' ▼';font-size:9px;} .sa::after{content:' ▲';font-size:9px;}
+.ph{color:var(--g);font-weight:500;} .pm{color:var(--a);font-weight:500;} .pl{color:var(--r);font-weight:500;}
+.bar-w{display:flex;align-items:center;gap:6px;}
+.bar-bg{height:4px;width:64px;background:var(--bdr);border-radius:2px;overflow:hidden;flex-shrink:0;}
+.bar-fg{height:100%;background:var(--ink);border-radius:2px;}
+.tbl-foot{padding:10px 14px;border-top:1px solid var(--bdr);font-size:11px;color:var(--t3);font-family:'DM Mono',monospace;}
+
+/* ── Daily chart placeholder ── */
+.no-data{text-align:center;padding:60px 20px;color:var(--t2);}
+.no-data h3{font-size:16px;color:var(--ink);margin-bottom:8px;}
+.no-data p{font-size:13px;line-height:1.8;}
+
+/* ── Info box ── */
+.info-box{background:var(--bbg);border:1px solid #bfdbfe;border-radius:10px;padding:14px 18px;font-size:13px;color:#1e40af;line-height:1.7;margin-bottom:16px;}
+.info-box b{color:#1e3a8a;}
+
+/* ── Setup ── */
+.setup-steps .step{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--bdr);}
+.setup-steps .step:last-child{border-bottom:none;}
+.sn{width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;}
+.st{font-size:13px;line-height:1.7;color:var(--t2);}
+.st b{color:var(--ink);}
+.st code{background:var(--surf2);padding:1px 6px;border-radius:4px;font-family:'DM Mono',monospace;font-size:12px;}
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="top">
+  <div class="brand"><div class="dot"></div>TYMO <span style="font-weight:300;opacity:.5;font-size:12px;margin-left:8px">官網 × Shopline</span></div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="status-pill s-idle" id="pill">
+      <div class="sdot"></div>
+      <span id="pill-txt">尚未載入</span>
+    </div>
+    <button class="btn btn-ghost" style="color:#fff;border-color:rgba(255,255,255,.3);font-size:12px;padding:6px 12px" onclick="if(loaded)fetchData()">↻</button>
+  </div>
+</div>
+
+<!-- Config bar -->
+<div class="cfg-bar">
+  <div class="cg">
+    <label>Shopline Access Token</label>
+    <input type="text" id="token" placeholder="貼上 Access Token" value="986c16b602197ffa080f8efd9a622b0f5b12a8d739995f32c6bd822ef4c91997"/>
+  </div>
+  <div class="cg">
+    <label>店家網域</label>
+    <input type="text" id="domain" value="https://www.tymobeauty.com.tw" style="width:220px"/>
+  </div>
+  <div class="cg">
+    <label>開始日期</label>
+    <input type="date" id="d1"/>
+  </div>
+  <div class="cg">
+    <label>結束日期</label>
+    <input type="date" id="d2"/>
+  </div>
+  <div class="cg">
+    <label>快速選擇</label>
+    <select id="qr" onchange="quickRange()">
+      <option value="this_month">本月</option>
+      <option value="last_month">上個月</option>
+      <option value="last_7">近 7 天</option>
+      <option value="last_30">近 30 天</option>
+      <option value="year">今年全年</option>
+    </select>
+  </div>
+  <button class="btn btn-dark" id="fetchBtn" onclick="fetchData()">▶ 載入資料</button>
+  <div class="hint">
+    <b>注意：</b>需從 <code>https://</code> 網址開啟<br>
+    本機 file:// 開啟會因 CORS 失敗<br>
+    → 請上傳至 GitHub Pages 使用
+  </div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab on" onclick="sw('overview',this)">📊 總覽</div>
+  <div class="tab" onclick="sw('products',this)">📦 產品銷售</div>
+  <div class="tab" onclick="sw('orders',this)">🧾 訂單列表</div>
+  <div class="tab" onclick="sw('daily',this)">📅 每日趨勢</div>
+  <div class="tab" onclick="sw('setup',this)">⚙️ 部署說明</div>
+</div>
+
+<div class="page">
+<div class="err" id="err"></div>
+<div class="progress-bar" id="prog">
+  <div class="pb-label" id="prog-lbl">讀取中...</div>
+  <div class="pb-track"><div class="pb-fill" id="pb" style="width:0%"></div></div>
+</div>
+
+<!-- ══ 總覽 ══ -->
+<div class="pane on" id="p-overview">
+  <div id="ov-empty" class="no-data">
+    <h3>尚未載入資料</h3>
+    <p>在上方設定 Token 和日期範圍後，點「▶ 載入資料」</p>
+  </div>
+  <div id="ov-content" style="display:none">
+    <div class="kpi-row">
+      <div class="kpi" style="--kc:#1a1a1a"><div class="kpi-lbl">總業績</div><div class="kpi-val" id="k-rev">—</div><div class="kpi-sub" id="k-rev-sub">—</div></div>
+      <div class="kpi" style="--kc:#1a7a4a"><div class="kpi-lbl">已付款訂單</div><div class="kpi-val" id="k-ord">—</div><div class="kpi-sub">平均客單價 <b id="k-aov">—</b></div></div>
+      <div class="kpi" style="--kc:#1d4ed8"><div class="kpi-lbl">毛利</div><div class="kpi-val" id="k-profit">—</div><div class="kpi-sub"><span class="badge" id="k-pct">—</span></div></div>
+      <div class="kpi" style="--kc:#b45309"><div class="kpi-lbl">銷售品項種類</div><div class="kpi-val" id="k-sku">—</div><div class="kpi-sub">不同產品</div></div>
+      <div class="kpi" style="--kc:#c0392b"><div class="kpi-lbl">退款/取消</div><div class="kpi-val" id="k-cancel">—</div><div class="kpi-sub" id="k-cancel-sub">—</div></div>
+    </div>
+    <div class="g21">
+      <div class="card">
+        <div class="ch"><div class="ct">每日業績趨勢</div><div class="cs" id="ov-range">—</div></div>
+        <div class="cb"><div class="cw-lg"><canvas id="c-daily"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><div class="ct">訂單狀態分布</div></div>
+        <div class="cb"><div class="cw"><canvas id="c-status"></canvas></div></div>
+      </div>
+    </div>
+    <div class="g2">
+      <div class="card">
+        <div class="ch"><div class="ct">Top 10 熱銷產品（業績）</div></div>
+        <div class="cb"><div class="cw"><canvas id="c-top-rev"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><div class="ct">Top 10 熱銷產品（數量）</div></div>
+        <div class="cb"><div class="cw"><canvas id="c-top-qty"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 產品銷售 ══ -->
+<div class="pane" id="p-products">
+  <div id="prod-empty" class="no-data"><h3>尚未載入資料</h3><p>請先載入 Shopline 資料</p></div>
+  <div id="prod-content" style="display:none">
+    <div class="card">
+      <div class="ch">
+        <div class="ct">產品銷售明細</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="prod-search" type="text" placeholder="搜尋產品/SKU..." style="background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:5px 10px;font-size:12px;outline:none;width:160px" oninput="renderProd()"/>
+          <div class="cs" id="prod-cnt">—</div>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="tbl">
+          <thead><tr>
+            <th style="width:28px">#</th>
+            <th onclick="sp('name')">產品名稱</th>
+            <th onclick="sp('sku')">SKU</th>
+            <th onclick="sp('qty')" class="num sd">銷售數量</th>
+            <th onclick="sp('revenue')" class="num">業績 (NT$)</th>
+            <th onclick="sp('cost')" class="num">成本 (NT$)</th>
+            <th onclick="sp('profit')" class="num">毛利 (NT$)</th>
+            <th onclick="sp('profitRate')" class="num">利潤率</th>
+            <th class="num">業績佔比</th>
+          </tr></thead>
+          <tbody id="prod-tbody"></tbody>
+        </table>
+      </div>
+      <div class="tbl-foot" id="prod-foot"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 訂單列表 ══ -->
+<div class="pane" id="p-orders">
+  <div id="ord-empty" class="no-data"><h3>尚未載入資料</h3><p>請先載入 Shopline 資料</p></div>
+  <div id="ord-content" style="display:none">
+    <div class="filter-row">
+      <span style="font-size:12px;color:var(--t2)">付款狀態：</span>
+      <button class="pill on" onclick="filterOrd('all',this)">全部</button>
+      <button class="pill" onclick="filterOrd('completed',this)">已付款</button>
+      <button class="pill" onclick="filterOrd('pending',this)">待付款</button>
+      <button class="pill" onclick="filterOrd('cancelled',this)">已取消</button>
+      <div class="filter-sep"></div>
+      <input id="ord-search" type="text" placeholder="搜尋訂單號..." style="background:var(--surf2);border:1px solid var(--bdr);border-radius:8px;padding:5px 10px;font-size:12px;outline:none;width:150px" oninput="renderOrds()"/>
+      <div class="cs" id="ord-cnt">—</div>
+    </div>
+    <div class="card">
+      <div style="overflow-x:auto">
+        <table class="tbl">
+          <thead><tr>
+            <th>訂單日期</th>
+            <th>訂單編號</th>
+            <th>訂單狀態</th>
+            <th>付款狀態</th>
+            <th>購買品項</th>
+            <th class="num">訂單金額</th>
+          </tr></thead>
+          <tbody id="ord-tbody"></tbody>
+        </table>
+      </div>
+      <div style="padding:12px 14px;border-top:1px solid var(--bdr);display:flex;justify-content:space-between;align-items:center">
+        <div class="cs" id="ord-page-info"></div>
+        <div style="display:flex;gap:5px" id="ord-pagination"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 每日趨勢 ══ -->
+<div class="pane" id="p-daily">
+  <div id="daily-empty" class="no-data"><h3>尚未載入資料</h3><p>請先載入 Shopline 資料</p></div>
+  <div id="daily-content" style="display:none">
+    <div class="g2">
+      <div class="card">
+        <div class="ch"><div class="ct">每日業績 / 毛利</div></div>
+        <div class="cb"><div class="cw-lg"><canvas id="c-daily2"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><div class="ct">每日訂單數</div></div>
+        <div class="cb"><div class="cw-lg"><canvas id="c-daily-ord"></canvas></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><div class="ct">每日明細</div></div>
+      <div style="overflow-x:auto">
+        <table class="tbl">
+          <thead><tr>
+            <th>日期</th>
+            <th class="num">訂單數</th>
+            <th class="num">業績 (NT$)</th>
+            <th class="num">成本 (NT$)</th>
+            <th class="num">毛利 (NT$)</th>
+            <th class="num">利潤率</th>
+            <th class="num">客單價</th>
+          </tr></thead>
+          <tbody id="daily-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 部署說明 ══ -->
+<div class="pane" id="p-setup">
+  <div class="info-box">
+    <b>為什麼需要部署到 GitHub Pages？</b><br>
+    瀏覽器安全政策不允許從 <code>file://</code> 本機路徑直接呼叫外部 API。
+    把 HTML 放到 GitHub Pages（免費 <code>https://</code> 網址）後，CORS 限制自動解除，Shopline API 就能正常連線。
+  </div>
+  <div class="card">
+    <div class="ch"><div class="ct">GitHub Pages 部署步驟（約 10 分鐘，完全免費）</div></div>
+    <div class="cb">
+      <div class="setup-steps">
+        <div class="step"><div class="sn">1</div><div class="st"><b>建立 GitHub 帳號</b><br>前往 <a href="https://github.com" target="_blank" style="color:var(--b)">github.com</a> 註冊，或直接登入</div></div>
+        <div class="step"><div class="sn">2</div><div class="st"><b>建立新 Repository</b><br>點右上角「+」→「New repository」<br>名稱填 <code>tymo-dashboard</code>，選 <b>Public</b>，按「Create repository」</div></div>
+        <div class="step"><div class="sn">3</div><div class="st"><b>上傳 HTML 檔案</b><br>點「uploading an existing file」→ 把此 HTML 拖曳上去<br>⚠️ 記得把檔名改成 <code>index.html</code> 再上傳</div></div>
+        <div class="step"><div class="sn">4</div><div class="st"><b>開啟 Pages</b><br>進 Settings → Pages → Source 選 <b>Deploy from a branch</b><br>Branch 選 <b>main</b>，資料夾選 <b>/ (root)</b> → 按 Save</div></div>
+        <div class="step"><div class="sn">5</div><div class="st"><b>取得網址並使用</b><br>約 1 分鐘後，網址會出現：<code>https://yourname.github.io/tymo-dashboard/</code><br>用這個網址開啟，就能正常串接 Shopline API ✅</div></div>
+        <div class="step"><div class="sn">✓</div><div class="st"><b>之後更新資料</b><br>日後只要修改 HTML 後重新上傳 GitHub，網址不變，隨時可用<br>每次開啟頁面輸入 Token → 點「載入資料」即可看到最新 Shopline 數據</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /page -->
+
+<script>
+// ══ State ══
+let allOrders = [];
+let prodMap = {};
+let dailyMap = {};
+let loaded = false;
+let charts = {};
+let ordFilter = 'all';
+let ordPage = 1;
+const ORD_PER = 50;
+let prodSort = {k:'qty', d:-1};
+
+// ══ Init ══
+document.addEventListener('DOMContentLoaded', quickRange);
+
+function quickRange() {
+  const v = document.getElementById('qr').value;
+  const now = new Date();
+  const fmt = d => d.toISOString().split('T')[0];
+  let s, e;
+  if (v === 'this_month') {
+    s = new Date(now.getFullYear(), now.getMonth(), 1); e = now;
+  } else if (v === 'last_month') {
+    s = new Date(now.getFullYear(), now.getMonth()-1, 1);
+    e = new Date(now.getFullYear(), now.getMonth(), 0);
+  } else if (v === 'last_7') {
+    s = new Date(now - 7*86400000); e = now;
+  } else if (v === 'last_30') {
+    s = new Date(now - 30*86400000); e = now;
+  } else {
+    s = new Date(now.getFullYear(), 0, 1); e = now;
+  }
+  document.getElementById('d1').value = fmt(s);
+  document.getElementById('d2').value = fmt(e);
+}
+
+// ══ Fetch ══
+async function fetchData() {
+  const token = document.getElementById('token').value.trim();
+  const domain = document.getElementById('domain').value.trim().replace(/\/$/, '');
+  const d1 = document.getElementById('d1').value;
+  const d2 = document.getElementById('d2').value;
+
+  if (!token) { showErr('請填入 Access Token'); return; }
+  if (!domain) { showErr('請填入店家網域'); return; }
+  if (!d1 || !d2) { showErr('請選擇日期範圍'); return; }
+
+  hideErr();
+  setStatus('load', '連線中...');
+  document.getElementById('fetchBtn').disabled = true;
+  showProg('連線至 Shopline...', 5);
+
+  // 台北時間轉 UTC
+  const startUTC = new Date(d1 + 'T00:00:00+08:00').toISOString().replace('T', ' ').slice(0, 19);
+  const endUTC   = new Date(d2 + 'T23:59:59+08:00').toISOString().replace('T', ' ').slice(0, 19);
+
+  try {
+    allOrders = [];
+    let page = 1, totalPages = 1;
+
+    while (page <= totalPages) {
+      const url = `${domain}/v1/orders?created_after=${enc(startUTC)}&created_before=${enc(endUTC)}&per_page=50&page=${page}&sort_by=asc`;
+
+      const res = await fetch(url, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        }
+      });
+
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`HTTP ${res.status}：${txt.slice(0, 150)}`);
+      }
+
+      const data = await res.json();
+
+      if (!data.items || data.items.length === 0) break;
+      allOrders.push(...data.items);
+
+      if (data.pagination) {
+        totalPages = data.pagination.total_pages || 1;
+        const pct = Math.round(page / totalPages * 90);
+        showProg(`第 ${page}/${totalPages} 頁，已取得 ${allOrders.length} 筆訂單`, pct);
+      }
+
+      if (!data.pagination || page >= data.pagination.total_pages) break;
+      page++;
+    }
+
+    showProg('計算統計數據...', 95);
+    processData();
+    renderAll(d1, d2);
+    hideProg();
+    setStatus('ok', `已同步 ${allOrders.length} 筆訂單`);
+    loaded = true;
+
+  } catch (e) {
+    hideProg();
+    setStatus('err', '連線失敗');
+    showErr(`載入失敗：${e.message}<br><br>
+      常見原因：<br>
+      ① 從 file:// 開啟（需上傳至 GitHub Pages）<br>
+      ② Shopline OpenAPI 未開通（請聯絡業務）<br>
+      ③ Token 已過期或無效`);
+  }
+
+  document.getElementById('fetchBtn').disabled = false;
+}
+
+// ══ Process ══
+function processData() {
+  prodMap = {};
+  dailyMap = {};
+
+  allOrders.forEach(order => {
+    const isPaid = order.order_payment?.status === 'completed';
+    const date = (order.created_at || '').slice(0, 10);
+
+    // Daily map
+    if (!dailyMap[date]) dailyMap[date] = { orders: 0, revenue: 0, cost: 0, paid: 0 };
+    dailyMap[date].orders++;
+    if (isPaid) {
+      dailyMap[date].revenue += order.total?.dollars || 0;
+      dailyMap[date].paid++;
+    }
+
+    // Product map (只統計已付款訂單)
+    if (!isPaid) return;
+
+    (order.subtotal_items || []).forEach(item => {
+      // 取產品名稱：優先中文
+      const name = item.title_translations?.['zh-hant'] || item.title_translations?.['en'] || item.sku || '未知產品';
+
+      // 取規格（如有）
+      let variant = '';
+      const flds = item.fields_translations?.['zh-hant'] || item.fields_translations?.['en'] || [];
+      const validFlds = flds.filter(f => f && f.trim());
+      if (validFlds.length) variant = ` (${validFlds.join('/')})`;
+
+      const fullName = name + variant;
+      const sku = item.sku || '';
+      const qty = item.quantity || 1;
+
+      // item_price = 實際售價（折扣後），price = 原價
+      const revenue = (item.item_price?.dollars || 0) * qty;
+      const cost    = (item.cost?.dollars || 0) * qty;
+
+      const key = fullName + '|||' + sku;
+      if (!prodMap[key]) prodMap[key] = { name: fullName, sku, qty: 0, revenue: 0, cost: 0 };
+      prodMap[key].qty     += qty;
+      prodMap[key].revenue += revenue;
+      prodMap[key].cost    += cost;
+    });
+
+    // Daily cost
+    if (dailyMap[date]) {
+      (order.subtotal_items || []).forEach(item => {
+        dailyMap[date].cost += (item.cost?.dollars || 0) * (item.quantity || 1);
+      });
+    }
+  });
+}
+
+// ══ Render all ══
+function renderAll(d1, d2) {
+  renderOverview(d1, d2);
+  renderProd();
+  renderOrds();
+  renderDaily();
+
+  ['ov-empty','prod-empty','ord-empty','daily-empty'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  ['ov-content','prod-content','ord-content','daily-content'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'block';
+  });
+}
+
+// ── Overview ──
+function renderOverview(d1, d2) {
+  const paid = allOrders.filter(o => o.order_payment?.status === 'completed');
+  const totalRev = paid.reduce((s, o) => s + (o.total?.dollars || 0), 0);
+  const totalCost = Object.values(prodMap).reduce((s, p) => s + p.cost, 0);
+  const profit = totalRev - totalCost;
+  const profitRate = totalRev > 0 ? profit / totalRev : 0;
+  const aov = paid.length > 0 ? totalRev / paid.length : 0;
+  const cancelled = allOrders.filter(o => o.status === 'cancelled').length;
+  const skus = Object.keys(prodMap).length;
+
+  document.getElementById('k-rev').textContent = fmtM(totalRev);
+  document.getElementById('k-rev-sub').textContent = `${d1} ~ ${d2}`;
+  document.getElementById('k-ord').textContent = paid.length;
+  document.getElementById('k-aov').textContent = fmtFull(aov);
+  document.getElementById('k-profit').textContent = fmtM(profit);
+  const pb = document.getElementById('k-pct');
+  pb.textContent = '利潤率 ' + pct(profitRate);
+  pb.className = 'badge ' + (profitRate > 0.25 ? 'up' : profitRate > 0.1 ? 'nu' : 'dn');
+  document.getElementById('k-sku').textContent = skus;
+  document.getElementById('k-cancel').textContent = cancelled;
+  document.getElementById('k-cancel-sub').textContent = `共 ${allOrders.length} 筆訂單`;
+  document.getElementById('ov-range').textContent = `${d1} ~ ${d2}`;
+
+  // Daily trend
+  const days = Object.keys(dailyMap).sort();
+  mc('c-daily', {
+    type: 'bar',
+    data: { labels: days, datasets: [
+      { label: '業績', data: days.map(d => Math.round(dailyMap[d].revenue)), backgroundColor: '#1a1a1a33', borderColor: '#1a1a1a', borderWidth: 1.5, borderRadius: 3 },
+      { label: '毛利', data: days.map(d => Math.round(dailyMap[d].revenue - dailyMap[d].cost)), backgroundColor: '#1a7a4a33', borderColor: '#1a7a4a', borderWidth: 1.5, borderRadius: 3 },
+    ]},
+    options: bOpts()
+  });
+
+  // Status donut
+  const statCount = {};
+  allOrders.forEach(o => { const s = o.status || '未知'; statCount[s] = (statCount[s]||0)+1; });
+  const statColors = { confirmed:'#1a7a4a', pending:'#b45309', cancelled:'#c0392b', shipping:'#1d4ed8', completed:'#1a7a4a' };
+  mc('c-status', {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(statCount),
+      datasets: [{ data: Object.values(statCount), backgroundColor: Object.keys(statCount).map(s => statColors[s]||'#888'), borderWidth: 0, hoverOffset: 6 }]
+    },
+    options: dOpts()
+  });
+
+  // Top 10 by revenue
+  const sortedRev = Object.values(prodMap).sort((a,b) => b.revenue - a.revenue).slice(0, 10);
+  mc('c-top-rev', {
+    type: 'bar',
+    data: { labels: sortedRev.map(p => shortName(p.name)), datasets: [{ label: '業績', data: sortedRev.map(p => Math.round(p.revenue)), backgroundColor: '#1a1a1a88', borderRadius: 4 }]},
+    options: { indexAxis: 'y', ...bOpts() }
+  });
+
+  // Top 10 by qty
+  const sortedQty = Object.values(prodMap).sort((a,b) => b.qty - a.qty).slice(0, 10);
+  mc('c-top-qty', {
+    type: 'bar',
+    data: { labels: sortedQty.map(p => shortName(p.name)), datasets: [{ label: '數量', data: sortedQty.map(p => p.qty), backgroundColor: '#1a7a4a88', borderColor: '#1a7a4a', borderWidth: 1, borderRadius: 4 }]},
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#fff', titleColor: '#1a1a1a', bodyColor: '#666655', borderColor: '#e2e0d8', borderWidth: 1 }},
+      scales: { x: { ticks: { color: '#999988', font: { size: 11 } }, grid: { color: '#e2e0d8' }}, y: { ticks: { color: '#1a1a1a', font: { size: 11 } }, grid: { color: '#e2e0d8' } } }
+    }
+  });
+}
+
+// ── Products ──
+function renderProd() {
+  const q = (document.getElementById('prod-search')?.value || '').toLowerCase();
+  const totalRev = Object.values(prodMap).reduce((s, p) => s + p.revenue, 0);
+  const maxRev = Math.max(...Object.values(prodMap).map(p => p.revenue), 1);
+
+  let rows = Object.values(prodMap).map(p => ({
+    ...p,
+    profit: p.revenue - p.cost,
+    profitRate: p.revenue > 0 ? (p.revenue - p.cost) / p.revenue : 0,
+    share: totalRev > 0 ? p.revenue / totalRev : 0,
+  }));
+
+  if (q) rows = rows.filter(r => r.name.toLowerCase().includes(q) || r.sku.toLowerCase().includes(q));
+
+  rows.sort((a, b) => {
+    const av = a[prodSort.k], bv = b[prodSort.k];
+    return typeof av === 'string' ? av.localeCompare(bv) * prodSort.d : (av - bv) * prodSort.d;
+  });
+
+  const tbody = document.getElementById('prod-tbody');
+  tbody.innerHTML = rows.map((r, i) => {
+    const pc = r.profitRate > 0.35 ? 'ph' : r.profitRate > 0.15 ? 'pm' : r.profitRate < 0 ? 'pl' : '';
+    const bw = Math.round(r.revenue / maxRev * 60);
+    return `<tr>
+      <td style="font-size:11px;color:var(--t3)">${i+1}</td>
+      <td style="font-weight:500;max-width:200px">${esc(r.name)}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--t3)">${r.sku || '—'}</td>
+      <td class="num"><div class="bar-w"><div class="bar-bg"><div class="bar-fg" style="width:${bw}px"></div></div><b>${r.qty}</b></div></td>
+      <td class="num">${fmtFull(r.revenue)}</td>
+      <td class="num">${fmtFull(r.cost)}</td>
+      <td class="num">${fmtFull(r.profit)}</td>
+      <td class="num ${pc}">${pct(r.profitRate)}</td>
+      <td class="num">${pct(r.share)}</td>
+    </tr>`;
+  }).join('');
+
+  const totQty = rows.reduce((s, r) => s + r.qty, 0);
+  const totRev = rows.reduce((s, r) => s + r.revenue, 0);
+  const totProfit = rows.reduce((s, r) => s + r.profit, 0);
+  document.getElementById('prod-foot').textContent = `共 ${rows.length} 個品項 | 總數量：${totQty} | 總業績：NT$${fmtFull(totRev)} | 總毛利：NT$${fmtFull(totProfit)}`;
+  document.getElementById('prod-cnt').textContent = `${rows.filter(r => r.qty > 0).length} 項有銷售`;
+}
+
+function sp(k) {
+  prodSort.d = prodSort.k === k ? -prodSort.d : -1;
+  prodSort.k = k;
+  renderProd();
+}
+
+// ── Orders ──
+function filterOrd(f, el) {
+  ordFilter = f;
+  ordPage = 1;
+  document.querySelectorAll('#p-orders .pill').forEach(p => p.classList.remove('on'));
+  el.classList.add('on');
+  renderOrds();
+}
+
+function renderOrds() {
+  const q = (document.getElementById('ord-search')?.value || '').toLowerCase();
+  const statusLabel = { confirmed:'已確認', pending:'待處理', cancelled:'已取消', shipping:'出貨中', completed:'已完成' };
+  const payLabel    = { completed:'已付款', pending:'待付款', failed:'付款失敗', refunded:'已退款' };
+  const statusCls   = (s) => s === 'completed' || s === 'confirmed' || s === 'shipping' ? 'up' : s === 'cancelled' ? 'dn' : 'nu';
+
+  let orders = [...allOrders];
+  if (ordFilter !== 'all') orders = orders.filter(o => o.order_payment?.status === ordFilter);
+  if (q) orders = orders.filter(o => (o.order_number || '').includes(q) || (o.customer_name || '').toLowerCase().includes(q));
+
+  const total = orders.length;
+  const start = (ordPage - 1) * ORD_PER;
+  const pageOrders = orders.slice(start, start + ORD_PER);
+
+  document.getElementById('ord-tbody').innerHTML = pageOrders.map(o => {
+    const date = (o.created_at || '').replace('T', ' ').slice(0, 16);
+    const items = (o.subtotal_items || []).map(i => {
+      const n = i.title_translations?.['zh-hant'] || i.title_translations?.['en'] || i.sku || '—';
+      return `${n} ×${i.quantity || 1}`;
+    }).join('、');
+
+    return `<tr>
+      <td style="font-family:'DM Mono',monospace;font-size:12px">${date}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:12px">${o.order_number || o.id || '—'}</td>
+      <td><span class="badge ${statusCls(o.status)}">${statusLabel[o.status] || o.status || '—'}</span></td>
+      <td><span class="badge ${statusCls(o.order_payment?.status)}">${payLabel[o.order_payment?.status] || o.order_payment?.status || '—'}</span></td>
+      <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--t2)">${esc(items)}</td>
+      <td class="num" style="font-weight:600">NT$${fmtFull(o.total?.dollars || 0)}</td>
+    </tr>`;
+  }).join('');
+
+  const totalPages = Math.ceil(total / ORD_PER);
+  document.getElementById('ord-cnt').textContent = `共 ${total} 筆`;
+  document.getElementById('ord-page-info').textContent = `第 ${ordPage}/${Math.max(totalPages,1)} 頁，顯示 ${start+1}–${Math.min(start+ORD_PER, total)} 筆`;
+
+  const pg = document.getElementById('ord-pagination');
+  pg.innerHTML = '';
+  for (let i = 1; i <= Math.min(totalPages, 8); i++) {
+    const b = document.createElement('button');
+    b.textContent = i;
+    b.style.cssText = `padding:4px 9px;border-radius:6px;border:1px solid var(--bdr);background:${i===ordPage?'var(--ink)':'transparent'};color:${i===ordPage?'#fff':'var(--t2)'};cursor:pointer;font-size:11px;font-family:'DM Mono',monospace`;
+    b.onclick = () => { ordPage = i; renderOrds(); };
+    pg.appendChild(b);
+  }
+}
+
+// ── Daily ──
+function renderDaily() {
+  const days = Object.keys(dailyMap).sort();
+
+  mc('c-daily2', {
+    type: 'bar',
+    data: { labels: days, datasets: [
+      { label: '業績', data: days.map(d => Math.round(dailyMap[d].revenue)), backgroundColor: '#1a1a1a33', borderColor: '#1a1a1a', borderWidth: 1.5, borderRadius: 3 },
+      { label: '毛利', data: days.map(d => Math.round(dailyMap[d].revenue - dailyMap[d].cost)), backgroundColor: '#1a7a4a33', borderColor: '#1a7a4a', borderWidth: 1.5, borderRadius: 3 },
+    ]},
+    options: bOpts()
+  });
+
+  mc('c-daily-ord', {
+    type: 'bar',
+    data: { labels: days, datasets: [{ label: '訂單數', data: days.map(d => dailyMap[d].orders), backgroundColor: '#1d4ed833', borderColor: '#1d4ed8', borderWidth: 1.5, borderRadius: 3 }]},
+    options: { ...bOpts(), scales: { x: { ticks: { color: '#999988', font: { size: 11 } }, grid: { color: '#e2e0d8' }}, y: { ticks: { color: '#999988', font: { size: 11 } }, grid: { color: '#e2e0d8' } } } }
+  });
+
+  document.getElementById('daily-tbody').innerHTML = days.map(d => {
+    const v = dailyMap[d];
+    const profit = v.revenue - v.cost;
+    const pr = v.revenue > 0 ? profit / v.revenue : 0;
+    const aov = v.paid > 0 ? v.revenue / v.paid : 0;
+    const pc = pr > 0.3 ? 'ph' : pr > 0.1 ? 'pm' : pr < 0 ? 'pl' : '';
+    return `<tr>
+      <td style="font-family:'DM Mono',monospace;font-size:12px">${d}</td>
+      <td class="num">${v.orders}</td>
+      <td class="num">${fmtFull(v.revenue)}</td>
+      <td class="num">${fmtFull(v.cost)}</td>
+      <td class="num">${fmtFull(profit)}</td>
+      <td class="num ${pc}">${pct(pr)}</td>
+      <td class="num">${fmtFull(aov)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══ Helpers ══
+function fmtM(n) { if (!n) return 'NT$0'; const a = Math.abs(n); if (a >= 1000000) return 'NT$' + (n/1000000).toFixed(2) + 'M'; if (a >= 1000) return 'NT$' + Math.round(n/1000) + 'K'; return 'NT$' + Math.round(n).toLocaleString(); }
+function fmtFull(n) { return Math.round(n||0).toLocaleString(); }
+function pct(n) { return n == null ? '—' : (n*100).toFixed(1) + '%'; }
+function enc(s) { return encodeURIComponent(s); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function shortName(s) { return s.length > 18 ? s.slice(0, 18) + '…' : s; }
+
+function setStatus(s, t) {
+  const p = document.getElementById('pill');
+  p.className = 'status-pill s-' + s;
+  document.getElementById('pill-txt').textContent = t;
+}
+function showErr(m) { const e = document.getElementById('err'); e.style.display = 'block'; e.innerHTML = '⚠ ' + m; }
+function hideErr() { document.getElementById('err').style.display = 'none'; }
+function showProg(lbl, pct) {
+  document.getElementById('prog').style.display = 'block';
+  document.getElementById('prog-lbl').textContent = lbl;
+  document.getElementById('pb').style.width = pct + '%';
+}
+function hideProg() { document.getElementById('prog').style.display = 'none'; }
+
+function sw(id, el) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  document.getElementById('p-' + id).classList.add('on');
+  el.classList.add('on');
+}
+
+function mc(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  const c = document.getElementById(id);
+  if (!c) return;
+  charts[id] = new Chart(c, cfg);
+}
+
+function bOpts() {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#666655', font: { size: 11 }, boxWidth: 12 }},
+      tooltip: { backgroundColor: '#fff', titleColor: '#1a1a1a', bodyColor: '#666655', borderColor: '#e2e0d8', borderWidth: 1, callbacks: { label: c => ' ' + c.dataset.label + ': NT$' + Math.round(c.raw).toLocaleString() }}
+    },
+    scales: {
+      x: { ticks: { color: '#999988', font: { size: 10 } }, grid: { color: '#e2e0d8' }},
+      y: { ticks: { color: '#999988', font: { size: 11 }, callback: v => 'NT$' + Math.round(v/1000) + 'K' }, grid: { color: '#e2e0d8' }}
+    }
+  };
+}
+
+function dOpts() {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'right', labels: { color: '#666655', font: { size: 11 }, boxWidth: 10, padding: 6 }},
+      tooltip: { backgroundColor: '#fff', titleColor: '#1a1a1a', bodyColor: '#666655', borderColor: '#e2e0d8', borderWidth: 1, callbacks: { label: c => ' ' + c.label + ': ' + c.raw + ' 筆' }}
+    }
+  };
+}
+</script>
+</body>
+</html>
